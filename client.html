@@ -1,0 +1,131 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>FastAPI Demo Client</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    .row { display: flex; gap: 10px; margin-bottom: 10px; }
+    input { padding: 8px; width: 220px; }
+    button { padding: 8px 12px; cursor: pointer; }
+    table { border-collapse: collapse; margin-top: 16px; width: 760px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background: #f5f5f5; }
+    .msg { margin-top: 10px; }
+    code { background:#f5f5f5; padding:2px 6px; border-radius:6px; }
+  </style>
+</head>
+<body>
+  <h2>FastAPI + SQLite + Client</h2>
+  <p>API docs: <code>/docs</code> | Endpoints: <code>/api/users</code></p>
+
+  <h3>Create user</h3>
+  <div class="row">
+    <input id="name" placeholder="Name" />
+    <input id="email" placeholder="Email" />
+    <input id="age" placeholder="Age" type="number" />
+    <button onclick="createUser()">Create</button>
+  </div>
+
+  <h3>Update user</h3>
+  <div class="row">
+    <input id="uid" placeholder="User ID" type="number" />
+    <input id="newname" placeholder="New name (optional)" />
+    <input id="newemail" placeholder="New email (optional)" />
+    <input id="newage" placeholder="New age (optional)" type="number" />
+    <button onclick="updateUser()">Update</button>
+  </div>
+
+  <h3>Delete user</h3>
+  <div class="row">
+    <input id="did" placeholder="User ID to delete" type="number" />
+    <button onclick="deleteUser()">Delete</button>
+    <button onclick="loadUsers()">Refresh List</button>
+  </div>
+
+  <div class="msg" id="msg"></div>
+
+  <h3>Users</h3>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Email</th><th>Age</th></tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+<script>
+  function setMsg(text, ok=true) {
+    const el = document.getElementById("msg");
+    el.textContent = text;
+    el.style.color = ok ? "green" : "crimson";
+  }
+
+  async function loadUsers() {
+    const res = await fetch("/api/users");
+    const data = await res.json();
+    const tbody = document.getElementById("tbody");
+    tbody.innerHTML = "";
+    data.forEach(u => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${u.id}</td><td>${u.name}</td><td>${u.email}</td><td>${u.age}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function createUser() {
+    const name = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const age = Number(document.getElementById("age").value);
+
+    const res = await fetch("/api/users", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({name, email, age})
+    });
+
+    const out = await res.json();
+    if (!res.ok) return setMsg(out.detail || "Create failed", false);
+
+    setMsg(`Created user ID ${out.id}`);
+    await loadUsers();
+  }
+
+  async function updateUser() {
+    const user_id = Number(document.getElementById("uid").value);
+    const name = document.getElementById("newname").value.trim();
+    const email = document.getElementById("newemail").value.trim();
+    const ageRaw = document.getElementById("newage").value;
+
+    const payload = {};
+    if (name) payload.name = name;
+    if (email) payload.email = email;
+    if (ageRaw !== "") payload.age = Number(ageRaw);
+
+    const res = await fetch(`/api/users/${user_id}`, {
+      method: "PUT",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(payload)
+    });
+
+    const out = await res.json();
+    if (!res.ok) return setMsg(out.detail || "Update failed", false);
+
+    setMsg(`Updated user ID ${out.id}`);
+    await loadUsers();
+  }
+
+  async function deleteUser() {
+    const user_id = Number(document.getElementById("did").value);
+    const res = await fetch(`/api/users/${user_id}`, { method: "DELETE" });
+    const out = await res.json();
+    if (!res.ok) return setMsg(out.detail || "Delete failed", false);
+
+    setMsg(out.message);
+    await loadUsers();
+  }
+
+  loadUsers();
+</script>
+
+</body>
+</html>
